@@ -1,10 +1,20 @@
 services:
+  collector:
+    build: .
+    command: ["python", "-u", "run.py", "config/dashboard_live.json"]
+    volumes:
+      - ./output:/app/output
+    stop_signal: SIGINT
+    restart: unless-stopped
+
   dashboard:
     build: .
     expose:
       - "8501"
     volumes:
       - ./output:/app/output
+    depends_on:
+      - collector
 
   nginx:
     image: nginx:alpine
