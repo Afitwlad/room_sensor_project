@@ -1,0 +1,16 @@
+services:
+  dashboard:
+    build: .
+    expose:
+      - "8501"
+    volumes:
+      - ./output:/app/output
+
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - dashboard

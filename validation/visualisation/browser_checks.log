@@ -1,0 +1,9 @@
+test_demo_draws_metrics_without_an_exception (test_streamlit_app.DashboardAppTests.test_demo_draws_metrics_without_an_exception) ... skipped 'Streamlit is not installed; dashboard-runtime checks were not run.'
+test_display_options_do_not_change_statistical_values (test_streamlit_app.DashboardAppTests.test_display_options_do_not_change_statistical_values) ... skipped 'Streamlit is not installed; dashboard-runtime checks were not run.'
+test_missing_file_is_a_warning_not_a_crash (test_streamlit_app.DashboardAppTests.test_missing_file_is_a_warning_not_a_crash) ... skipped 'Streamlit is not installed; dashboard-runtime checks were not run.'
+test_pause_keeps_loaded_view (test_streamlit_app.DashboardAppTests.test_pause_keeps_loaded_view) ... skipped 'Streamlit is not installed; dashboard-runtime checks were not run.'
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.000s
+
+OK (skipped=4)

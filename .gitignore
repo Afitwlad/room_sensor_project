@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+output/sessions/*
+output/*.log
+output/*.latest.json
+!output/sessions/.gitkeep
+
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+.env
