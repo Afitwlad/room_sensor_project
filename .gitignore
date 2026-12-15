@@ -15,3 +15,4 @@ output/*.latest.json
 Thumbs.db
 
 .env
+data/*.jsonl
