@@ -1,3 +1,26 @@
-__pycache__
-validation
-browser_checks
+# version control 
+.git
+.gitignore
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# generated data 
+output/
+
+# not needed for the dashboad or collector 
+validation/
+browser_checks/
+checks/
+guides/
+docs/
+README.md
+
+# editor files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.env
