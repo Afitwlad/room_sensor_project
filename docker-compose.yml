@@ -22,6 +22,40 @@ services:
       retries: 3
       start_period: 15s
 
+  # Rayhan's four virtual sensors; they append to output/virtual/data/live_stream.jsonl.
+  sensors:
+    build: .
+    environment:
+      PYTHONPATH: /app
+    command: ["sh", "-c", "mkdir -p /app/output/virtual && cd /app/output/virtual && exec python -u -m sensors.virtual_nodes"]
+    volumes:
+      - ./output:/app/output
+    stop_signal: SIGINT
+    restart: unless-stopped
+
+  # Read-only Plotly + Dash dashboard, served by nginx at /dash/.
+  dash:
+    build: .
+    command: ["python", "dash_app.py"]
+    environment:
+      DASH_HOST: 0.0.0.0
+      DASH_PORT: "8050"
+      DASH_URL_BASE: /dash/
+      DASH_STREAM_PATH: output/virtual/data/live_stream.jsonl
+    expose:
+      - "8050"
+    volumes:
+      - ./output:/app/output
+    depends_on:
+      - sensors
+      - collector
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8050/healthz', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
   nginx:
     image: nginx:alpine
     ports:
@@ -30,4 +64,6 @@ services:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
     depends_on:
       dashboard:
+        condition: service_healthy
+      dash:
         condition: service_healthy

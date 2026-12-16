@@ -7,6 +7,7 @@ venv/
 output/sessions/*
 output/*.log
 output/*.latest.json
+output/virtual/
 !output/sessions/.gitkeep
 
 .vscode/
@@ -16,3 +17,4 @@ Thumbs.db
 
 .env
 data/*.jsonl
+!data/virtual_demo.jsonl

@@ -1,3 +1,7 @@
 # The collector still uses only the standard library.
 # Install only for the optional browser program, in a Python 3.11+ environment.
 streamlit>=1.37,<2
+# Plotly + Dash dashboard (dash_app.py)
+dash>=4,<5
+plotly>=6,<7
+pandas>=2.2,<4
