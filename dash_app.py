@@ -47,14 +47,12 @@ def warning(text: str) -> html.Div:
     return html.Div(text, className="alert")
 
 
-
 @app.callback(Output("tick", "disabled"), Input("pause", "value"))
 def pause(value):
     """Pausing stops browser reads only; the sensors keep writing."""
     return bool(value)
 
 
-# What each tab shows: component id -> (property, function of the window's data).
 TAB_CONTENT = {
     "overview": {
         "ov-banner": ("children", layout.room_banner),
@@ -83,7 +81,6 @@ TAB_CONTENT = {
         "sensor-table": ("children", layout.sensor_table),
         "quality-tile": ("children", layout.data_quality_tile),
     },
-    # The Trends tab draws from trend(...) of the chosen series, not the whole window.
     "trends": {
         "trend-tiles": ("children", layout.trend_tiles),
         "g-trend": ("figure", figures.trend_figure),

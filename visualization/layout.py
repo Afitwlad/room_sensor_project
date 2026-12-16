@@ -18,15 +18,13 @@ GRAPH_CONFIG = {"displaylogo": False, "displayModeBar": False}
 BAND_TEXT = {"good": ("●", "Good air"), "moderate": ("▲", "Moderate air"),
              "poor": ("■", "Poor air · ventilate")}
 
-SENSORS = [  # sensor_id, name, model, where
+SENSORS = [
     ("indoor_sht45", "SHT45", "Sensirion SHT45", "Indoor"),
     ("indoor_scd41", "SCD41", "Sensirion SCD41", "Indoor"),
     ("outdoor_bme280", "BME280", "Bosch BME280", "Outdoor"),
     ("outdoor_ds18b20", "DS18B20", "DS18B20 probe", "Outdoor"),
 ]
 
-
-# ---------- Small text helpers ----------
 
 def number(value, digits: int = 1, unit: str = "") -> str:
     """A missing value is written as a dash, never as 0 or nan."""
@@ -48,8 +46,6 @@ def recency(reading: dict | None, sensor: str) -> str:
 def value_of(reading: dict | None):
     return None if reading is None else reading["value"]
 
-
-# ---------- Building blocks ----------
 
 def scale(value, start: float, end: float, zones: list[tuple[float, float, str]],
           caption: str) -> html.Div:
@@ -99,8 +95,6 @@ def chart(graph_id: str, wide: bool = False) -> html.Div:
     return html.Div(dcc.Graph(id=graph_id, config=GRAPH_CONFIG),
                     className="card wide" if wide else "card")
 
-
-# ---------- Tiles ----------
 
 def indoor_temperature_tile(long) -> html.Div:
     t_in = latest(long, "indoor_sht45", "temperature")
@@ -280,7 +274,6 @@ def trend_tiles(result: dict) -> list:
     if slope is None:
         direction = html.Div("? Needs 2 readings", className="badge unknown")
     else:
-        # Below a tenth of the series' own spread per hour it counts as flat.
         spread = (summary["maximum"] - summary["minimum"]) or 1.0
         word = "steady" if abs(slope) < 0.1 * spread else ("rising" if slope > 0 else "falling")
         arrow = {"rising": "▲", "falling": "▼", "steady": "▶"}[word]
@@ -296,8 +289,6 @@ def trend_tiles(result: dict) -> list:
              "describes this window · not a forecast", [direction]),
     ]
 
-
-# ---------- Tab contents (what each refresh fills in) ----------
 
 def overview_tiles(long) -> list:
     return [indoor_temperature_tile(long), indoor_humidity_tile(long), co2_tile(long),
@@ -315,8 +306,6 @@ def air_tiles(long) -> list:
 def outdoor_tiles(long) -> list:
     return [outdoor_temperature_tile(long), outdoor_humidity_tile(long), pressure_tile(long)]
 
-
-# ---------- Page ----------
 
 def data_clock(packets: list[dict]) -> tuple[str, str]:
     """Clock text from the newest packet: (time, date line). Nothing is invented without data."""
@@ -361,8 +350,6 @@ def build_layout(stream_options: list[dict]) -> html.Div:
         ]),
     ], className="brand")
 
-    # The clock shows the time of the newest reading, not the wall clock: the
-    # virtual sensors run their own (faster) simulated time.
     clock = html.Div([
         html.Div("--:--:--", id="clock-time", className="clock-time"),
         html.Div("No data yet", id="clock-date", className="clock-date"),

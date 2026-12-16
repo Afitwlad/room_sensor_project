@@ -15,9 +15,9 @@ import tempfile
 import unittest
 
 try:
-    import dash  # noqa: F401
+    import dash
     import pandas as pd
-    import plotly  # noqa: F401
+    import plotly
 except ImportError:
     raise unittest.SkipTest("The Dash checks need: pip install -r requirements-dashboard.txt")
 
@@ -68,13 +68,13 @@ class PacketChecks(unittest.TestCase):
     def test_bad_packets_are_rejected(self):
         bad = [
             [], {"timestamp": T0.isoformat()},
-            {**packet(), "timestamp": "2026-12-16T12:00:00"},  # No timezone.
+            {**packet(), "timestamp": "2026-12-16T12:00:00"},
             {**packet(), "zone": "attic"},
             {**packet(), "status": "BROKEN"},
             packet(temperature_c=True), packet(temperature_c=float("nan")),
             packet(temperature_c="21"),
-            {**packet(temperature_c=8.0), "status": "DROPOUT"},  # A dropout has no value.
-            packet(temperature_c=None),  # OK without any measurement.
+            {**packet(temperature_c=8.0), "status": "DROPOUT"},
+            packet(temperature_c=None),
         ]
         for raw in bad:
             with self.subTest(raw=raw), self.assertRaises(ValueError):
@@ -93,7 +93,7 @@ class StreamChecks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = write_lines(directory, [json.dumps(packet(0))])
             with path.open("a", encoding="utf-8") as stream:
-                stream.write(json.dumps(packet(1))[:30])  # The writer is mid-line.
+                stream.write(json.dumps(packet(1))[:30])
             self.assertEqual(len(read_stream_tail(path)), 1)
 
     def test_windows_line_endings_are_accepted(self):
@@ -129,7 +129,6 @@ class TableChecks(unittest.TestCase):
     def test_one_row_per_series_and_contract_units(self):
         long = demo()
         self.assertFalse(long.duplicated(["time", "room", "sensor_id", "metric"]).any())
-        # Each metric has exactly one unit: units are never mixed.
         units = long.groupby("metric")["unit"].unique().map(list).to_dict()
         self.assertEqual(units, {"co2": ["ppm"], "dew_point": ["C"], "humidity": ["%"],
                                  "pressure": ["hPa"], "temperature": ["C"]})
@@ -145,7 +144,6 @@ class TableChecks(unittest.TestCase):
         info = dropouts(long, "outdoor_ds18b20")
         self.assertEqual((info["lost"], info["total"]), (1, 3))
         self.assertEqual(info["times"], [pd.Timestamp(T0 + timedelta(minutes=5))])
-        # The latest value skips nothing silently: it is the last real reading.
         self.assertEqual(latest(long, "outdoor_ds18b20", "temperature")["value"], 7.25)
 
     def test_demo_dropouts(self):
@@ -164,7 +162,7 @@ class TableChecks(unittest.TestCase):
         long = to_long([parse_packet(p) for p in raw])
         outdoor = latest(long, "outdoor_bme280", "temperature")
         self.assertEqual(outdoor["behind_seconds"], 900)
-        self.assertTrue(outdoor["late"])  # More than two 300 s periods behind.
+        self.assertTrue(outdoor["late"])
         self.assertFalse(latest(long, "indoor_sht45", "temperature")["late"])
         self.assertIsNone(latest(long, "indoor_scd41", "co2"))
 
@@ -215,7 +213,7 @@ class AdvisorChecks(unittest.TestCase):
         table = sensor_table(long, "indoor_sht45")
         self.assertEqual(list(table["temperature"]), [21.0, 21.5])
         self.assertEqual(list(table["humidity"]), [45.0, 44.0])
-        self.assertNotIn("co2", table.columns)  # Another sensor is never mixed in.
+        self.assertNotIn("co2", table.columns)
 
     def test_time_in_states_counts_readings(self):
         long = to_long(indoor(0, 21.0, 45.0, 600) + indoor(1, 26.0, 45.0, 900)
@@ -227,10 +225,9 @@ class AdvisorChecks(unittest.TestCase):
                           "co2": {"good": 0, "moderate": 0, "poor": 0}})
 
     def test_co2_rate_uses_elapsed_time(self):
-        # +10 ppm per minute = +600 ppm per hour, even with a missing minute.
         long = to_long([p for m in (0, 1, 3, 4) for p in indoor(m, 21.0, 45.0, 500 + 10 * m)])
         self.assertAlmostEqual(co2_rate(long), 600.0)
-        self.assertIsNone(co2_rate(to_long(indoor(0, 21.0, 45.0, 500))))  # One point.
+        self.assertIsNone(co2_rate(to_long(indoor(0, 21.0, 45.0, 500))))
         self.assertIsNone(co2_rate(to_long([])))
 
     def test_minutes_until_the_limit(self):
@@ -250,7 +247,7 @@ class AdvisorChecks(unittest.TestCase):
         self.assertIn("Not enough", str(ventilation_tile(to_long([]))))
 
 
-TIME_CHARTS = [  # (figure function, unit on its y axis)
+TIME_CHARTS = [
     (figures.overview_figure, "°C"),
     (figures.indoor_temperature_figure, "°C"),
     (figures.indoor_humidity_figure, "%"),
@@ -270,7 +267,7 @@ class OutdoorChecks(unittest.TestCase):
         self.assertIsNone(extremes(to_long([]), "outdoor_bme280", "temperature"))
 
     def test_pressure_tendency_over_three_hours(self):
-        def pressures(values):  # One BME280 reading every hour.
+        def pressures(values):
             return to_long([parse_packet(packet(60 * h, "outdoor_bme280", pressure_hpa=v))
                             for h, v in enumerate(values)])
         falling = pressure_tendency(pressures([1015.0, 1014.0, 1013.0, 1012.5]))
@@ -280,7 +277,7 @@ class OutdoorChecks(unittest.TestCase):
                          "steady")
         self.assertEqual(pressure_tendency(pressures([1010.0, 1011.0, 1012.0, 1013.0]))["trend"],
                          "rising")
-        self.assertIsNone(pressure_tendency(pressures([1015.0, 1014.0])))  # Only 1 h of data.
+        self.assertIsNone(pressure_tendency(pressures([1015.0, 1014.0])))
 
     def test_outdoor_chart_labels_min_max_and_latest(self):
         long = demo()
@@ -295,7 +292,7 @@ class OutdoorChecks(unittest.TestCase):
     def test_pressure_chart_and_tile_show_the_tendency(self):
         long = demo()
         tendency = pressure_tendency(long)
-        self.assertEqual(tendency["trend"], "falling")  # The demo front lowers the pressure.
+        self.assertEqual(tendency["trend"], "falling")
         corner = [a.text for a in figures.pressure_figure(long).layout.annotations]
         self.assertTrue(any("in 3 h · falling" in text for text in corner))
         self.assertIn("falling", str(layout.pressure_tile(long)))
@@ -358,10 +355,10 @@ class SummaryChartChecks(unittest.TestCase):
         bars = figures.co2_histogram_figure(long).data[0]
         self.assertEqual(sum(bars.y), len(values))
         colour = dict(zip(bars.x, bars.marker.color))
-        self.assertEqual(colour[450], figures.GOOD)       # 400–500 ppm
-        self.assertEqual(colour[850], figures.WARNING)    # 800–900 ppm
-        self.assertEqual(colour[1250], figures.CRITICAL)  # 1200–1300 ppm
-        self.assertEqual(colour[750], figures.GOOD)       # Empty bins are still drawn.
+        self.assertEqual(colour[450], figures.GOOD)
+        self.assertEqual(colour[850], figures.WARNING)
+        self.assertEqual(colour[1250], figures.CRITICAL)
+        self.assertEqual(colour[750], figures.GOOD)
 
     def test_inside_outside_keeps_one_unit_per_panel(self):
         figure = figures.inside_outside_figure(demo())
@@ -384,11 +381,11 @@ class TrendChecks(unittest.TestCase):
         from trend_analysis import moving_average
         raw = [packet(5 * i, "outdoor_ds18b20", temperature_c=v)
                for i, v in enumerate([4.0, 5.0, 6.0, 7.0])]
-        raw.insert(2, packet(7, "outdoor_ds18b20", status="DROPOUT"))  # Skipped, not filled.
+        raw.insert(2, packet(7, "outdoor_ds18b20", status="DROPOUT"))
         result = trend(to_long([parse_packet(p) for p in raw]), "outdoor_ds18b20|temperature", 2)
         self.assertEqual(result["values"], [4.0, 5.0, 6.0, 7.0])
         self.assertEqual(result["average"], moving_average([4.0, 5.0, 6.0, 7.0], 2))
-        self.assertAlmostEqual(result["slope_per_hour"], 12.0)  # +1 °C every 5 min.
+        self.assertAlmostEqual(result["slope_per_hour"], 12.0)
         self.assertEqual(result["summary"]["count"], 4)
 
     def test_too_little_data_gives_no_trend(self):
@@ -431,7 +428,7 @@ class LayoutChecks(unittest.TestCase):
 
     def test_banner_states_on_demo(self):
         text = str(room_banner(demo()))
-        self.assertIn("Outside comfort zone", text)  # The demo ends at 44 °C indoors.
+        self.assertIn("Outside comfort zone", text)
         self.assertIn("Poor air", text)
 
     def test_share_bars_add_up_to_100_percent(self):
@@ -448,7 +445,7 @@ class LayoutChecks(unittest.TestCase):
         for name in ("SHT45", "SCD41", "BME280", "DS18B20"):
             self.assertIn(name, text)
         rows = layout.sensor_table(demo()).children[1].children
-        self.assertEqual(rows[3].children[5].children, "2")  # DS18B20 lost readings.
+        self.assertEqual(rows[3].children[5].children, "2")
 
 
 class AppChecks(unittest.TestCase):
@@ -480,7 +477,7 @@ class AppChecks(unittest.TestCase):
                 outputs = self.app.update_room(0, str(DEMO_STREAM), "6", tab,
                                                "indoor_scd41|co2", 15)
                 self.assertIn("Recorded data", str(outputs[0]))
-                self.assertIsNone(outputs[1])  # No read problem.
+                self.assertIsNone(outputs[1])
                 self.assertEqual(outputs[2:4], ("22:00:00", "Wed 16 Dec · UTC · last reading"))
                 drawn = {cid for (_, cid, _), value in zip(self.app.TARGETS, outputs[4:])
                          if value is not no_update}

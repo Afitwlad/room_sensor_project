@@ -15,13 +15,10 @@ from visualization.data import (CO2_GOOD_BELOW, CO2_POOR_ABOVE, COMFORT_HUMIDITY
 
 DISPLAY_UNITS = {"C": "°C", "%": "%", "ppm": "ppm", "hPa": "hPa"}
 
-# One fixed colour per sensor: indoor warm, outdoor cool.
-# Pairs shown together (orange+blue, blue+aqua) pass the colour-blind check.
 ORANGE, BLUE, AQUA = "#f47230", "#257de0", "#00b894"
 COLOURS = {"indoor_sht45": ORANGE, "indoor_scd41": ORANGE,
            "outdoor_bme280": BLUE, "outdoor_ds18b20": AQUA}
 
-# Status colours are reserved for states (never for a series).
 GOOD, WARNING, CRITICAL = "#0aac23", "#fbb315", "#dc3c3d"
 COMFORT_FILL = "#bfe3d2"
 
@@ -97,8 +94,6 @@ def line_chart(long: pd.DataFrame, lines: list[tuple], title: str, y_title: str,
     return figure
 
 
-# ---------- One chart per question ----------
-
 def overview_figure(long: pd.DataFrame) -> go.Figure:
     """How much warmer is it inside than outside?"""
     return line_chart(long, [("indoor_sht45", "temperature", "Indoor"),
@@ -152,7 +147,6 @@ def outdoor_figure(long: pd.DataFrame, metric: str, title: str, unit: str, key: 
         marker={"size": 11, "color": BLUE, "line": {"color": "#ffffff", "width": 3}},
         hoverinfo="skip"))
 
-    # Room above and below the line for the min/max labels.
     span = max(ext["max"] - ext["min"], 10 ** -digits)
     low, high = ext["min"] - 0.3 * span, ext["max"] + 0.3 * span
     if limits:
@@ -234,7 +228,6 @@ def co2_histogram_figure(long: pd.DataFrame, width: float = 100.0) -> go.Figure:
     for limit in (CO2_GOOD_BELOW, CO2_POOR_ABOVE):
         figure.add_vline(x=limit, line={"color": MUTED, "width": 1, "dash": "dot"})
     left, right = min(start, 400.0), edges[-1]
-    # Name each band over the part of it that is on screen.
     for text, low, high in (("Good", left, CO2_GOOD_BELOW),
                             ("Moderate", CO2_GOOD_BELOW, CO2_POOR_ABOVE),
                             ("Poor", CO2_POOR_ABOVE, right)):
@@ -282,7 +275,6 @@ def inside_outside_figure(long: pd.DataFrame) -> go.Figure:
     if not shown:
         return empty_message(figure)
     figure.update_yaxes(range=[0, 100], row=1, col=2)
-    # Room above the bars for their labels; below zero only on a frosty day.
     temperatures = [r["value"] for r in (latest(long, "indoor_sht45", "temperature"),
                                          latest(long, "outdoor_bme280", "temperature")) if r]
     top = max(temperatures + [COMFORT_TEMPERATURE[1]]) * 1.2
@@ -324,8 +316,6 @@ def comfort_figure(long: pd.DataFrame) -> go.Figure:
                                max(h_high + 5, pairs["humidity"].max() + 2)])
     return figure
 
-
-# ---------- Trends ----------
 
 def rgba(colour: str, alpha: float) -> str:
     red, green, blue = (int(colour[i:i + 2], 16) for i in (1, 3, 5))

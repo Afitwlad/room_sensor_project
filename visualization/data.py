@@ -21,7 +21,6 @@ ROOT = Path(__file__).resolve().parent.parent
 LIVE_STREAM = ROOT / "data" / "live_stream.jsonl"
 DEMO_STREAM = ROOT / "data" / "virtual_demo.jsonl"
 
-# Only the end of the growing archive is read: ~2 MB is ~8000 packets (~2 days).
 MAX_TAIL_BYTES = 2 * 1024 * 1024
 
 PACKET_FIELDS = ("timestamp", "sensor_id", "model", "zone", "temperature_c",
@@ -29,7 +28,6 @@ PACKET_FIELDS = ("timestamp", "sensor_id", "model", "zone", "temperature_c",
 ZONES = ("indoor", "outdoor")
 STATUSES = ("OK", "DROPOUT")
 
-# Packet field -> (metric, unit). Units follow the data contract; CO2 is new.
 METRICS = {
     "temperature_c": ("temperature", "C"),
     "humidity_rh": ("humidity", "%"),
@@ -39,25 +37,19 @@ METRICS = {
 }
 LONG_COLUMNS = ["time", "room", "sensor_id", "model", "metric", "value", "unit", "status"]
 
-# Comfort zone (both ends included), as in the previous dashboard.
-COMFORT_TEMPERATURE = (20.0, 24.0)  # °C
-COMFORT_HUMIDITY = (40.0, 60.0)     # % relative humidity
+COMFORT_TEMPERATURE = (20.0, 24.0)
+COMFORT_HUMIDITY = (40.0, 60.0)
 
-# Indoor air quality bands for CO2 (ppm): below 800 good, up to 1200 moderate.
 CO2_GOOD_BELOW = 800.0
 CO2_POOR_ABOVE = 1200.0
 
-# Sampling period of each virtual sensor (sensors/virtual_nodes.py), in seconds.
 INTERVALS = {"indoor_sht45": 60, "indoor_scd41": 60, "outdoor_bme280": 300,
              "outdoor_ds18b20": 300}
 
-# The stream file is "live" while it keeps being modified.
 LIVE_AFTER_SECONDS = 15.0
 
-# Ventilation advisor: CO2 trend over the last minutes.
 RATE_MINUTES = 15
 
-# Trends tab: every measured series of the four sensors, and the smoothing choices.
 TREND_SERIES = {
     "indoor_sht45|temperature": "Indoor temperature · SHT45",
     "indoor_sht45|humidity": "Indoor humidity · SHT45",
@@ -67,14 +59,11 @@ TREND_SERIES = {
     "outdoor_bme280|pressure": "Pressure · BME280",
     "outdoor_ds18b20|temperature": "Outdoor temperature · DS18B20 probe",
 }
-SMOOTHING = (5, 15, 30)  # Readings in the moving average.
+SMOOTHING = (5, 15, 30)
 
-# Barometric tendency: change over 3 h; below 1 hPa counts as steady.
 PRESSURE_HOURS = 3
 STEADY_HPA = 1.0
 
-
-# ---------- Reading ----------
 
 def _number_or_none(value, name: str):
     if value is None:
@@ -127,7 +116,7 @@ def read_stream_tail(path: Path, max_bytes: int = MAX_TAIL_BYTES) -> list[dict]:
     lines = content.split(b"\n")
     if start > 0:
         lines = lines[1:]
-    lines = lines[:-1]  # Text after the final newline is incomplete (or empty).
+    lines = lines[:-1]
     packets = []
     for number, line in enumerate(lines, start=1):
         if not line.strip():
@@ -152,8 +141,6 @@ def keep_latest_run(packets: list[dict]) -> list[dict]:
             start = index
     return packets[start:]
 
-
-# ---------- Tables ----------
 
 def sensor_label(sensor_id: str) -> str:
     """indoor_sht45 -> SHT45."""
@@ -206,7 +193,6 @@ def latest(long: pd.DataFrame, sensor_id: str, metric: str) -> dict | None:
         return None
     last = rows.iloc[-1]
     behind = (long["time"].max() - last["time"]).total_seconds()
-    # Up to date while no more than one of its own sampling periods is missing.
     late = behind > 2 * INTERVALS.get(sensor_id, 60)
     return {"value": float(last["value"]), "unit": last["unit"],
             "time": last["time"].to_pydatetime(), "behind_seconds": behind, "late": late}
@@ -221,8 +207,6 @@ def dropouts(long: pd.DataFrame, sensor_id: str) -> dict:
             "percent": 100.0 * len(lost) / total if total else None,
             "times": list(lost["time"])}
 
-
-# ---------- Derived states (display only) ----------
 
 def co2_band(ppm: float | None) -> str | None:
     """'good' below 800 ppm, 'moderate' from 800 to 1200, 'poor' above 1200."""
@@ -255,8 +239,6 @@ def stream_freshness(path: Path, now: datetime, demo: bool) -> tuple[str, str]:
         return "success", f"Updated {max(age, 0):.0f} s ago"
     return "warning", f"No new data for {age:.0f} s"
 
-
-# ---------- Comfort chart, time in band, advisor and outdoor summaries ----------
 
 def sensor_table(long: pd.DataFrame, sensor_id: str) -> pd.DataFrame:
     """One row per time for ONE sensor, one column per metric.
@@ -341,8 +323,6 @@ def pressure_tendency(long: pd.DataFrame, hours: float = PRESSURE_HOURS) -> dict
     trend = "steady" if abs(change) < STEADY_HPA else ("rising" if change > 0 else "falling")
     return {"change": change, "hours": hours, "trend": trend}
 
-
-# ---------- Sources ----------
 
 def stream_sources() -> list[Path]:
     """The configured live stream first (if any), then the offline demo."""
