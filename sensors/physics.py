@@ -107,11 +107,12 @@ class SmartRoomPhysics:
         elif self.indoor_temp > 22.0:
             self.radiator_on = False
 
-        # 4. Thermal balance (°C/s)
-        thermal_tau = 420.0 if window_open else 14400.0
+        # 4. Thermal balance 
+        room_heat_capacity = self.volume * 1200.0 * 4.5
+        thermal_tau = 420.0 if window_open else 5400.0
         heat_loss = (self.outdoor_temp - self.indoor_temp) / thermal_tau
-        radiator_gain = (2.9 / 3600.0) if (self.radiator_on and not window_open) else 0.0
-        body_heat = (occupants * 100.0) / (self.volume * 1200.0)  # ~100W metabolic heat per person
+        radiator_gain = (1200.0 / room_heat_capacity) if (self.radiator_on and not window_open) else 0.0
+        body_heat = (occupants * 100.0) / room_heat_capacity  # ~100W metabolic heat per person
         self.indoor_temp += (heat_loss + radiator_gain + body_heat) * dt_seconds
 
         # 5. Moisture & CO2 mass balance (scaled by room volume)
