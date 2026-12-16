@@ -1,0 +1,328 @@
+/* Dashboard styles. Dash loads every .css file of the assets folder by itself. */
+
+:root {
+  --page: #eef3f4;
+  --panel: #ffffff;
+  --ink: #16323b;
+  --muted: #526a73;
+  --line: #d3dfe2;
+  --track: #e3eaec;
+  --comfort: #bfe3d2;
+  --comfort-ink: #0d5a3d;
+  --indoor: #f47230;
+  --outdoor: #257de0;
+  --health: #6a4ce2;
+  --good-bg: #d6f1dc;   --good-ink: #0b5e1b;
+  --warn-bg: #fdefc8;   --warn-ink: #7a5300;
+  --poor-bg: #fadbdb;   --poor-ink: #8f1f20;
+  --info-bg: #dde9f7;   --info-ink: #1b4f8a;
+  --radius: 10px;
+  --shadow: 0 1px 2px rgba(22, 50, 59, 0.06), 0 4px 16px rgba(22, 50, 59, 0.06);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  --Dash-Fill-Interactive-Strong: #16323b;  /* Replaces the purple of the controls. */
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: Bahnschrift, "DIN Alternate", "Segoe UI", system-ui, sans-serif;
+}
+
+/* ---------- Header ---------- */
+
+.header {
+  background: linear-gradient(120deg, #16323b 0%, #1d4552 60%, #23525f 100%);
+}
+
+.header-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 30px 24px 34px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+}
+
+.eyebrow { color: #8fb4bf; font-size: 12px; letter-spacing: 0.14em; }
+.header h1 { margin: 6px 0 0; color: #ffffff; font-size: 36px; font-weight: 600; }
+.header p { margin: 8px 0 0; color: #c3d5da; max-width: 640px; }
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 14px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+.pill .dot { width: 9px; height: 9px; border-radius: 50%; background: #c3d5da; }
+.pill.success .dot { background: #3fd65a; box-shadow: 0 0 0 0 rgba(63, 214, 90, 0.6);
+                     animation: pulse 2s infinite; }
+.pill.warning .dot, .pill.error .dot { background: #fbb315; }
+.pill.info .dot { background: #8cc0f5; }
+
+/* The collector tab shows the pill on a light background. */
+.page .pill { background: var(--panel); color: var(--ink); box-shadow: var(--shadow);
+              margin: 4px 0 16px; }
+.page .pill.success { background: var(--good-bg); color: var(--good-ink); }
+.page .pill.warning, .page .pill.error { background: var(--warn-bg); color: var(--warn-ink); }
+.page .pill.info { background: var(--info-bg); color: var(--info-ink); }
+
+@keyframes pulse {
+  0% { box-shadow: 0 0 0 0 rgba(63, 214, 90, 0.6); }
+  70% { box-shadow: 0 0 0 8px rgba(63, 214, 90, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(63, 214, 90, 0); }
+}
+
+/* ---------- Page and controls ---------- */
+
+.page { max-width: 1280px; margin: -18px auto 0; padding: 0 24px 32px; }
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px 28px;
+  align-items: flex-end;
+  background: var(--panel);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 16px 20px;
+}
+
+.control > label { display: block; margin-bottom: 6px; color: var(--muted); font-size: 13px; }
+.control.source { flex: 1 1 320px; max-width: 460px; }
+.wide-control { max-width: 640px; margin: 20px 0 14px; }
+
+.segmented { display: inline-flex; border: 1px solid var(--line); border-radius: 8px;
+             overflow: hidden; }
+.segmented label { margin: 0; padding: 7px 14px; cursor: pointer; font-size: 14px;
+                   border-right: 1px solid var(--line); }
+.segmented label:last-child { border-right: 0; }
+.segmented input { display: none; }
+.segmented label:has(input:checked) { background: var(--ink); color: #ffffff; }
+
+.toggle label { cursor: pointer; font-size: 14px; }
+
+/* ---------- Tabs ---------- */
+
+.tabs { margin-top: 18px; border-bottom: 1px solid var(--line); }
+.tab, .tab.selected {
+  border: 0 !important;
+  background: transparent !important;
+  padding: 10px 18px !important;
+  color: var(--muted);
+  font-size: 15px;
+}
+.tab.selected { color: var(--ink) !important; font-weight: 600;
+                box-shadow: inset 0 -3px 0 var(--ink); }
+
+/* ---------- Banner chips and alerts ---------- */
+
+.banner { display: flex; flex-wrap: wrap; gap: 10px; margin: 20px 0 16px; }
+.chip, .badge { padding: 7px 14px; border-radius: 999px; font-size: 14px; }
+.chip.good, .badge.good { background: var(--good-bg); color: var(--good-ink); }
+.chip.moderate, .badge.moderate { background: var(--warn-bg); color: var(--warn-ink); }
+.chip.poor, .badge.poor { background: var(--poor-bg); color: var(--poor-ink); }
+.chip.unknown, .badge.unknown { background: var(--track); color: var(--muted); }
+.badge { display: inline-block; margin-top: 12px; font-size: 13px; padding: 5px 12px; }
+
+.alert {
+  margin: 16px 0 0;
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+
+/* ---------- Tiles ---------- */
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 16px;
+}
+@media (min-width: 1000px) {
+  .tiles.six { grid-template-columns: repeat(3, 1fr); }
+}
+.tiles.four { grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); }
+
+.tile {
+  background: var(--panel);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 18px 20px 16px;
+  border-top: 4px solid var(--line);
+  display: flex;
+  flex-direction: column;
+}
+.tile.indoor { border-top-color: var(--indoor); }
+.tile.outdoor { border-top-color: var(--outdoor); }
+.tile.health { border-top-color: var(--health); }
+
+.tile-label { color: var(--muted); font-size: 14px; }
+.tile-value { font-size: 38px; font-weight: 600; line-height: 1.15; margin-top: 4px;
+              white-space: nowrap; }
+.tile-foot { margin-top: auto; padding-top: 12px; color: var(--muted); font-size: 12px; }
+.tile-note { margin-top: 10px; color: var(--muted); font-size: 12px; }
+
+.detail { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px;
+          font-size: 14px; color: var(--muted); }
+.detail strong { color: var(--ink); font-weight: 600; }
+
+/* ---------- Scale: zones and the current value ---------- */
+
+.scale { position: relative; height: 8px; margin-top: 12px; border-radius: 4px;
+         background: var(--track); }
+.scale-zone { position: absolute; height: 100%; }
+.scale-zone.comfort { background: var(--comfort); }
+.scale-zone.good { background: #9fdcab; border-radius: 4px 0 0 4px; }
+.scale-zone.moderate { background: #f7d88a; }
+.scale-zone.poor { background: #f0a6a6; border-radius: 0 4px 4px 0; }
+.scale-marker {
+  position: absolute; top: -5px; width: 4px; height: 18px; margin-left: -2px;
+  border-radius: 2px; background: var(--ink); box-shadow: 0 0 0 2px var(--panel);
+}
+.scale-text { margin-top: 8px; color: var(--muted); font-size: 12px; }
+
+/* ---------- Charts ---------- */
+
+.charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(480px, 100%), 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+.card { background: var(--panel); border-radius: var(--radius); box-shadow: var(--shadow);
+        padding: 8px 6px 4px; min-width: 0; }
+.card.wide { grid-column: 1 / -1; }
+#graph-snapshot { margin-top: 0; }
+.tiles.four + .card { margin-top: 16px; }
+
+.note { margin: 18px 0 0; color: var(--muted); font-size: 13px; }
+
+/* ---------- Phones ---------- */
+
+@media (max-width: 600px) {
+  .header h1 { font-size: 28px; }
+  .page { padding: 0 14px 24px; }
+  .tile-value { font-size: 30px; }
+}
+
+/* ---------- Tabs: one topic each ---------- */
+
+.tab-body { padding-top: 18px; }
+.tab-body > .card.wide, .tab-body > .charts { margin-top: 16px; }
+.charts.single { grid-template-columns: 1fr; }
+.banner:empty { display: none; }
+
+/* ---------- Share of time (100 % bar) ---------- */
+
+.share-bar { display: flex; height: 14px; margin-top: 14px; border-radius: 7px;
+             overflow: hidden; background: var(--track); gap: 2px; }
+.share-seg { height: 100%; min-width: 0; }
+.share-seg.good, .key.good { background: #0aac23; }
+.share-seg.moderate, .key.moderate { background: #fbb315; }
+.share-seg.poor, .key.poor { background: #dc3c3d; }
+.share-seg.serious, .key.serious { background: #f18a59; }
+.share-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px;
+                font-size: 13px; color: var(--ink); }
+.share-key { display: inline-flex; align-items: center; gap: 6px; }
+.key { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+
+/* ---------- Sensors tab ---------- */
+
+.sensor-row { display: grid; grid-template-columns: minmax(0, 3fr) minmax(220px, 1fr);
+              gap: 16px; align-items: stretch; }
+.sensor-row > div:last-child > .tile { height: 100%; }
+.table-card { padding: 8px 16px; overflow-x: auto; }
+.sensor-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.sensor-table th { text-align: left; color: var(--muted); font-weight: 500; font-size: 13px;
+                   padding: 10px 8px; border-bottom: 1px solid var(--line); }
+.sensor-table td { padding: 12px 8px; border-bottom: 1px solid var(--track);
+                   font-variant-numeric: tabular-nums; }
+.sensor-table tr:last-child td { border-bottom: 0; }
+.sensor-table .muted { color: var(--muted); font-size: 12px; }
+.sensor-table .badge { margin-top: 0; }
+
+@media (max-width: 800px) {
+  .sensor-row { grid-template-columns: 1fr; }
+}
+
+/* ---------- Light compact top bar (replaces the dark header) ---------- */
+
+.page { margin: 0 auto; padding-top: 6px; }
+
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px 24px;
+  padding: 20px 0 16px;
+}
+.brand h1 { margin: 0; font-size: 26px; font-weight: 600; color: var(--ink); }
+.brand .subtitle { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; }
+
+.top-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
+.topbar .pill { background: transparent; box-shadow: none; margin: 0; padding: 0 6px;
+                font-size: 13px; color: var(--muted); }
+.topbar .pill.success, .topbar .pill.info { background: transparent; color: var(--muted); }
+.topbar .pill.warning, .topbar .pill.error { background: transparent; color: var(--warn-ink); }
+
+/* Live | Demo */
+.pill-toggle { display: inline-flex; padding: 2px; border: 1px solid var(--line);
+               border-radius: 999px; background: var(--panel); }
+.pill-toggle label { margin: 0; padding: 5px 14px; border-radius: 999px; cursor: pointer;
+                     font-size: 13px; color: var(--muted); }
+.pill-toggle input { display: none; }
+.pill-toggle label:has(input:checked) { background: var(--ink); color: #ffffff; }
+
+/* Last 6 h ▾ */
+.compact-dropdown { width: 128px; font-size: 13px; }
+
+/* ⏸ Pause */
+.pause-toggle label { display: inline-block; margin: 0; padding: 5px 14px; cursor: pointer;
+                      border: 1px solid var(--line); border-radius: 999px;
+                      background: var(--panel); font-size: 13px; color: var(--muted); }
+.pause-toggle input { display: none; }
+.pause-toggle label:has(input:checked) { background: var(--warn-bg); color: var(--warn-ink);
+                                         border-color: transparent; }
+
+/* Tabs: left-aligned, only as wide as their text */
+.tabs { margin-top: 0; }
+.tab, .tab.selected { flex: 0 0 auto !important; width: auto !important;
+                      padding: 10px 16px !important; }
+.badge.info { background: var(--info-bg); color: var(--info-ink); }
+
+/* ---------- Title and clock ---------- */
+
+.brand { display: flex; align-items: center; gap: 14px; }
+.logo { flex: none; width: 48px; height: 48px; background: url("logo.svg") center / contain no-repeat; }
+.brand .eyebrow { display: block; font-size: 11px; letter-spacing: 0.14em;
+                  text-transform: uppercase; color: var(--muted); }
+.brand h1 { margin: 1px 0 2px; font-size: 30px; font-weight: 700; letter-spacing: -0.01em;
+            line-height: 1.1; }
+.brand h1 .accent { color: var(--indoor); }
+
+.top-right { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.clock { text-align: right; padding-right: 20px; border-right: 1px solid var(--line); }
+.clock-time { font-size: 26px; font-weight: 600; line-height: 1;
+              font-variant-numeric: tabular-nums; color: var(--ink); }
+.clock-date { margin-top: 3px; font-size: 12px; color: var(--muted);
+              font-variant-numeric: tabular-nums; }
+
+/* ---------- Trends tab ---------- */
+
+.trend-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
+                  margin-bottom: 16px; }
+.series-dropdown { width: 320px; font-size: 14px; }
+.inline-label { margin-left: 8px; font-size: 13px; color: var(--muted); }
+.charts.split { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+@media (max-width: 900px) { .charts.split { grid-template-columns: 1fr; } }
