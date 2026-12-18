@@ -191,25 +191,31 @@ class DashboardChecks(unittest.TestCase):
         cls.app = dash_app
         cls.demo = str(ROOT / "data" / "virtual_demo.jsonl")
 
-    def output(self, tab, component, calibration):
-        outputs = self.app.update_room(0, self.demo, "6", tab, "indoor_scd41|co2", 15,
-                                       calibration)
+    def output(self, tab, component):
+        outputs = self.app.update_room(0, self.demo, "6", tab, "indoor_scd41|co2", 15)
         index = [cid for _, cid, _ in self.app.TARGETS].index(component)
         return str(outputs[4 + index])
 
-    def test_the_outdoor_reading_is_corrected_only_when_calibrated(self):
-        raw = self.output("outdoor", "out-tiles", "raw")
-        calibrated = self.output("outdoor", "out-tiles", "calibrated")
-        self.assertNotEqual(raw, calibrated)
+    def test_the_outdoor_tile_shows_the_calibrated_reading(self):
+        raw = cal.load_packets(ROOT / "data" / "virtual_demo.jsonl")
+        newest = [p for p in raw if p["sensor_id"] == "outdoor_bme280"][-1]["temperature_c"]
+        corrected = cal.calibrate_packet(
+            {"sensor_id": "outdoor_bme280", "temperature_c": newest, "status": "OK"},
+            cal.fit_calibration(raw)["coefficients"])["temperature_c"]
+        tiles = self.output("outdoor", "out-tiles")
+        self.assertIn(f"{corrected:.1f} °C", tiles)
+        self.assertNotEqual(f"{newest:.1f}", f"{corrected:.1f}")
 
-    def test_the_sensors_tab_lists_the_corrections(self):
-        table = self.output("sensors", "calibration-table", "calibrated")
-        for text in ("BME280", "DS18B20", "-0.26 °C", "applied"):
+    def test_the_sensors_tab_lists_the_corrections_with_raw_and_calibrated(self):
+        table = self.output("sensors", "calibration-table")
+        for text in ("BME280", "DS18B20", "-0.26 °C", "applied", "Latest raw",
+                     "Latest calibrated"):
             self.assertIn(text, table)
-        self.assertIn("not applied", self.output("sensors", "calibration-table", "raw"))
 
-    def test_the_page_has_the_calibration_switch(self):
-        self.assertIn("'calibration'", str(self.app.app.layout()))
+    def test_there_is_no_raw_switch(self):
+        layout = str(self.app.app.layout())
+        self.assertNotIn("'Raw'", layout)
+        self.assertNotIn("id='calibration'", layout)
 
 
 if __name__ == "__main__":
