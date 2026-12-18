@@ -5,6 +5,7 @@ most three simple charts.
 """
 from dash import dcc, html
 
+from sensor_calibration import MIN_PAIRS
 from visualization.data import (CO2_GOOD_BELOW, CO2_POOR_ABOVE, COMFORT_HUMIDITY,
                                 COMFORT_TEMPERATURE, INTERVALS, RATE_MINUTES, co2_band,
                                 co2_rate, dropouts, extremes, in_comfort, latest,
@@ -238,6 +239,63 @@ def sensor_table(long) -> html.Table:
     return html.Table([html.Thead(head), html.Tbody(rows)], className="sensor-table")
 
 
+FIELD_NAMES = {"temperature_c": ("Temperature", "°C"), "humidity_rh": ("Humidity", "%")}
+
+
+def newest_value(packets: list[dict], sensor_id: str, field: str) -> float | None:
+    for packet in reversed(packets):
+        if packet["sensor_id"] == sensor_id and packet.get(field) is not None:
+            return packet[field]
+    return None
+
+
+def calibration_table(fit: dict | None, raw: list[dict], calibrated: list[dict]) -> list:
+    """Each sensor's correction against the reference of its zone, and its effect now.
+
+    fit is None for the Demo recording, which is shown as it was recorded.
+    """
+    if fit is None:
+        return [
+            html.H3("Calibration", className="card-title"),
+            html.P("Calibration applies to Live data only. The Demo recording is shown "
+                   "exactly as it was recorded.", className="note"),
+        ]
+    names = {sensor_id: name for sensor_id, name, _, _ in SENSORS}
+    rows = []
+    for sensor_id, fields in fit["coefficients"].items():
+        for field, c in fields.items():
+            label, unit = FIELD_NAMES.get(field, (field, ""))
+            before = newest_value(raw, sensor_id, field)
+            after = newest_value(calibrated, sensor_id, field)
+            rows.append(html.Tr([
+                html.Td(html.Strong(names.get(sensor_id, sensor_id))), html.Td(label),
+                html.Td(names.get(c["reference"], c["reference"])),
+                html.Td(f"{c['offset']:+.2f} {unit}"), html.Td(str(c["pairs"])),
+                html.Td(number(before, 2, unit)), html.Td(number(after, 2, unit)),
+                html.Td(html.Span("applied", className="badge good")),
+            ]))
+    for s in fit["skipped"]:
+        label, unit = FIELD_NAMES.get(s["field"], (s["field"], ""))
+        rows.append(html.Tr([
+            html.Td(html.Strong(names.get(s["sensor_id"], s["sensor_id"]))), html.Td(label),
+            html.Td("—"), html.Td("—"), html.Td(f"{s['pairs']} of {MIN_PAIRS}"),
+            html.Td(number(newest_value(raw, s["sensor_id"], s["field"]), 2, unit)),
+            html.Td("—"),
+            html.Td(html.Span("waiting for data", className="badge unknown",
+                              title=s["reason"])),
+        ]))
+    head = html.Tr([html.Th(text) for text in
+                    ("Sensor", "Measure", "Reference", "Correction", "Pairs",
+                     "Latest raw", "Latest calibrated", "Status")])
+    return [
+        html.H3("Calibration", className="card-title"),
+        html.Table([html.Thead(head), html.Tbody(rows)], className="sensor-table"),
+        html.P("Every tab shows calibrated Live readings: value + correction. Each correction is "
+               "the median difference from the reference sensor of the same zone at the same "
+               "times, in this run. The stream file itself is not changed.", className="note"),
+    ]
+
+
 def room_banner(long) -> list:
     """Three chips: comfort, air quality and window condensation."""
     t_in = value_of(latest(long, "indoor_sht45", "temperature"))
@@ -382,6 +440,7 @@ def build_layout(stream_options: list[dict]) -> html.Div:
         tab("Sensors", "sensors", [
             html.Div([html.Div(id="sensor-table", className="card table-card"),
                       html.Div(id="quality-tile")], className="sensor-row"),
+            html.Div(id="calibration-table", className="card table-card calibration-card"),
         ]),
         tab("Trends", "trends", [
             html.Div([
