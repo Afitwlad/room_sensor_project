@@ -12,27 +12,27 @@ the sensor flattens the fitted slope (8 h of demo data give 0.92 for the BME280)
 
 The coefficients are applied with the team's ``calibration.calibrate_value``, so
 the formula is the one ``run.py`` already uses; only the numbers are now measured
-instead of written by hand. Rayhan's ``sensors`` package is only imported.
+instead of written by hand. Nothing from Rayhan's ``sensors`` package is imported.
 
-Run it from the project folder:
-    python sensor_calibration.py                               # fit on the demo data
-    python sensor_calibration.py --file data/live_stream.jsonl # fit on a live recording
+The Dash dashboard fits and applies the coefficients on the live stream as it reads it.
+This script does the same once and saves the coefficients, from the project folder:
+    python sensor_calibration.py                                   # data/live_stream.jsonl
+    python sensor_calibration.py --file data/virtual_demo.jsonl    # the recorded demo
 """
 import argparse
 from dataclasses import dataclass
 import json
-from math import isfinite
+from math import isfinite, log
 from pathlib import Path
 from statistics import StatisticsError, linear_regression, median
 import sys
 
 from calibration import calibrate_value
-from sensors.physics import calculate_dew_point
 
 
 ROOT = Path(__file__).resolve().parent
-DEFAULT_DATA = ROOT / "data" / "virtual_demo.jsonl"
-DEFAULT_OUTPUT = ROOT / "data" / "calibration_virtual.json"
+DEFAULT_DATA = ROOT / "data" / "live_stream.jsonl"
+DEFAULT_OUTPUT = ROOT / "output" / "calibration" / "calibration_live.json"
 
 
 @dataclass(frozen=True)
@@ -53,6 +53,17 @@ MIN_PAIRS = 10
 OUTLIER_THRESHOLD = 5.0
 
 
+def dew_point(temperature_c: float, humidity_rh: float) -> float:
+    """Magnus formula with the constants of sensors/physics.py.
+
+    Written out here so the dashboard can recalculate it without importing the
+    simulation; a check compares both.
+    """
+    rh = max(1.0, min(100.0, humidity_rh))
+    gamma = log(rh / 100.0) + (17.62 * temperature_c) / (243.12 + temperature_c)
+    return (243.12 * gamma) / (17.62 - gamma)
+
+
 def value_of(packet: dict, field: str) -> float | None:
     """A usable number from one packet, or None for dropouts and missing values."""
     if packet.get("status", "OK") != "OK":
@@ -64,16 +75,19 @@ def value_of(packet: dict, field: str) -> float | None:
 
 
 def paired_values(packets: list[dict], pair: CalibrationPair) -> list[tuple[float, float]]:
-    """(sensor value, reference value) at every timestamp where both are usable."""
+    """(sensor value, reference value) at every timestamp where both are usable.
+
+    Raw packets carry "timestamp"; packets parsed by the dashboard carry "time".
+    """
     sensor, reference = {}, {}
     for packet in packets:
         value = value_of(packet, pair.field)
         if value is None:
             continue
         if packet.get("sensor_id") == pair.sensor_id:
-            sensor[packet["timestamp"]] = value
+            sensor[packet.get("timestamp", packet.get("time"))] = value
         elif packet.get("sensor_id") == pair.reference_id:
-            reference[packet["timestamp"]] = value
+            reference[packet.get("timestamp", packet.get("time"))] = value
     return [(sensor[t], reference[t]) for t in sorted(sensor.keys() & reference.keys())]
 
 
@@ -118,11 +132,12 @@ def fit_calibration(packets: list[dict], method: str = "offset",
     """Coefficients as {sensor_id: {field: {...}}}; pairs without enough data are skipped."""
     coefficients, skipped = {}, []
     for pair in pairs:
+        matched = paired_values(packets, pair)
         try:
-            fitted = fit_pair(paired_values(packets, pair), method)
+            fitted = fit_pair(matched, method)
         except ValueError as error:
             skipped.append({"sensor_id": pair.sensor_id, "field": pair.field,
-                            "reason": str(error)})
+                            "pairs": len(matched), "reason": str(error)})
             continue
         fitted["reference"] = pair.reference_id
         coefficients.setdefault(pair.sensor_id, {})[pair.field] = fitted
@@ -146,7 +161,7 @@ def calibrate_packet(packet: dict, coefficients: dict) -> dict:
     if changed:
         t, rh = value_of(corrected, "temperature_c"), value_of(corrected, "humidity_rh")
         if t is not None and rh is not None and rh > 0:
-            corrected["dew_point_c"] = round(calculate_dew_point(t, rh), 2)
+            corrected["dew_point_c"] = round(dew_point(t, rh), 2)
         corrected["calibrated"] = True
     return corrected
 
@@ -212,7 +227,8 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     if not args.file.is_file():
-        raise SystemExit(f"Data file not found: {args.file}")
+        raise SystemExit(f"Data file not found: {args.file}\n"
+                         "Start the sensors first: python -m sensors.virtual_nodes")
     packets = load_packets(args.file)
     if not packets:
         raise SystemExit(f"No sensor packets in {args.file}")
