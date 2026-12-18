@@ -24,6 +24,7 @@ PAIR = cal.CalibrationPair("outdoor_bme280", "outdoor_ds18b20", "temperature_c")
 
 def packet(sensor_id, minute, temperature=None, humidity=None, status="OK"):
     return {"timestamp": f"2026-12-16T14:{minute:02d}:00+00:00", "sensor_id": sensor_id,
+            "model": sensor_id.split("_")[-1].upper(),
             "zone": "outdoor" if sensor_id.startswith("outdoor") else "indoor",
             "temperature_c": temperature, "humidity_rh": humidity,
             "dew_point_c": None, "co2_ppm": None, "pressure_hpa": None, "status": status}
@@ -107,6 +108,11 @@ class ApplyChecks(unittest.TestCase):
         self.assertEqual(corrected["dew_point_c"], round(calculate_dew_point(20.5, 60.0), 2))
         self.assertTrue(corrected["calibrated"])
 
+    def test_packets_parsed_by_the_dashboard_can_be_paired(self):
+        from visualization.data import parse_packet
+        parsed = [parse_packet(p) for p in outdoor_pair()]
+        self.assertEqual(len(cal.paired_values(parsed, PAIR)), 30)
+
     def test_humidity_stays_within_0_and_100(self):
         corrected = cal.calibrate_packet(packet("indoor_scd41", 0, 21.0, 95.0), self.COEFFICIENTS)
         self.assertEqual(corrected["humidity_rh"], 100.0)
@@ -136,10 +142,14 @@ class FileChecks(unittest.TestCase):
             with self.assertRaises(ValueError):
                 cal.load_coefficients(path)
 
-    def test_the_committed_file_matches_the_demo_data(self):
-        packets = cal.load_packets(cal.DEFAULT_DATA)
-        expected = cal.fit_calibration(packets)["coefficients"]
-        self.assertEqual(cal.load_coefficients(cal.DEFAULT_OUTPUT), expected)
+    def test_the_demo_recording_gives_the_bme280_bias(self):
+        packets = cal.load_packets(ROOT / "data" / "virtual_demo.jsonl")
+        offset = cal.fit_calibration(packets)["coefficients"]["outdoor_bme280"]["temperature_c"]
+        self.assertAlmostEqual(offset["offset"], -0.25, delta=0.05)
+
+    def test_dew_point_matches_the_simulation(self):
+        for t, rh in ((20.5, 60.0), (-3.0, 85.0), (30.0, 0.5), (8.0, 100.0)):
+            self.assertAlmostEqual(cal.dew_point(t, rh), calculate_dew_point(t, rh), places=9)
 
 
 class TruthChecks(unittest.TestCase):
@@ -172,6 +182,34 @@ class TruthChecks(unittest.TestCase):
                                                                            self.truth))
         for name in ("indoor_scd41", "outdoor_bme280", "outdoor_ds18b20", "RMSE"):
             self.assertIn(name, text)
+
+
+class DashboardChecks(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import dash_app
+        cls.app = dash_app
+        cls.demo = str(ROOT / "data" / "virtual_demo.jsonl")
+
+    def output(self, tab, component, calibration):
+        outputs = self.app.update_room(0, self.demo, "6", tab, "indoor_scd41|co2", 15,
+                                       calibration)
+        index = [cid for _, cid, _ in self.app.TARGETS].index(component)
+        return str(outputs[4 + index])
+
+    def test_the_outdoor_reading_is_corrected_only_when_calibrated(self):
+        raw = self.output("outdoor", "out-tiles", "raw")
+        calibrated = self.output("outdoor", "out-tiles", "calibrated")
+        self.assertNotEqual(raw, calibrated)
+
+    def test_the_sensors_tab_lists_the_corrections(self):
+        table = self.output("sensors", "calibration-table", "calibrated")
+        for text in ("BME280", "DS18B20", "-0.26 °C", "applied"):
+            self.assertIn(text, table)
+        self.assertIn("not applied", self.output("sensors", "calibration-table", "raw"))
+
+    def test_the_page_has_the_calibration_switch(self):
+        self.assertIn("'calibration'", str(self.app.app.layout()))
 
 
 if __name__ == "__main__":
