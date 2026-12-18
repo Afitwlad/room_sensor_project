@@ -5,6 +5,8 @@ Data: python -m sensors.virtual_nodes   (writes data/live_stream.jsonl)
 
 This page never imports a generator or starts acquisition. Each refresh re-reads
 the bounded end of the stream file; a failed read keeps the last good view.
+The readings are calibrated as they are read (sensor_calibration.py): each sensor is
+compared with the reference of its zone in the same run, and nothing is written back.
 Settings (environment): DASH_STREAM_PATH, DASH_HOST, DASH_PORT, DASH_URL_BASE.
 """
 from datetime import datetime, timezone
@@ -12,6 +14,8 @@ import os
 from pathlib import Path
 
 from dash import Dash, Input, Output, html, no_update
+
+from sensor_calibration import calibrate_packets, fit_calibration
 
 from visualization import figures
 from visualization.data import (DEMO_STREAM, keep_latest_run, last_hours, read_stream_tail,
@@ -80,6 +84,7 @@ TAB_CONTENT = {
     "sensors": {
         "sensor-table": ("children", layout.sensor_table),
         "quality-tile": ("children", layout.data_quality_tile),
+        "calibration-table": ("children", layout.calibration_table),
     },
     "trends": {
         "trend-tiles": ("children", layout.trend_tiles),
@@ -96,9 +101,10 @@ TARGETS = [(tab, cid, prop) for tab, items in TAB_CONTENT.items()
     *[Output(cid, prop) for _, cid, prop in TARGETS],
     Input("tick", "n_intervals"), Input("stream-source", "value"), Input("window", "value"),
     Input("tabs", "value"), Input("trend-series", "value"), Input("trend-samples", "value"),
+    Input("calibration", "value"),
 )
 def update_room(_tick, source, window, active, trend_series="indoor_scd41|co2",
-                trend_samples=15):
+                trend_samples=15, calibration="calibrated"):
     """Read once, then draw only the open tab; the others keep their last view."""
     unchanged = [no_update] * len(TARGETS)
     if not source:
@@ -117,11 +123,16 @@ def update_room(_tick, source, window, active, trend_series="indoor_scd41|co2",
     clock = layout.data_clock(packets)
     if active not in TAB_CONTENT:
         return status_pill(level, text), None, *clock, *unchanged
+    fit = fit_calibration(packets)
+    applied = calibration == "calibrated"
+    if applied:
+        packets = calibrate_packets(packets, fit["coefficients"])
     view = last_hours(to_long(packets), WINDOWS[window])
     if active == "trends":
         view = trend(view, trend_series, int(trend_samples))
+    inputs = {"calibration-table": (fit, applied)}
     content = TAB_CONTENT[active]
-    values = [content[cid][1](view) if tab == active else no_update
+    values = [content[cid][1](*inputs.get(cid, (view,))) if tab == active else no_update
               for tab, cid, _ in TARGETS]
     return status_pill(level, text), None, *clock, *values
 

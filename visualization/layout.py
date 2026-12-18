@@ -5,6 +5,7 @@ most three simple charts.
 """
 from dash import dcc, html
 
+from sensor_calibration import MIN_PAIRS
 from visualization.data import (CO2_GOOD_BELOW, CO2_POOR_ABOVE, COMFORT_HUMIDITY,
                                 COMFORT_TEMPERATURE, INTERVALS, RATE_MINUTES, co2_band,
                                 co2_rate, dropouts, extremes, in_comfort, latest,
@@ -238,6 +239,43 @@ def sensor_table(long) -> html.Table:
     return html.Table([html.Thead(head), html.Tbody(rows)], className="sensor-table")
 
 
+FIELD_NAMES = {"temperature_c": ("Temperature", "°C"), "humidity_rh": ("Humidity", "%")}
+
+
+def calibration_table(fit: dict, applied: bool) -> list:
+    """The correction of each sensor, measured against the reference of its zone."""
+    names = {sensor_id: name for sensor_id, name, _, _ in SENSORS}
+    rows = []
+    for sensor_id, fields in fit["coefficients"].items():
+        for field, c in fields.items():
+            label, unit = FIELD_NAMES.get(field, (field, ""))
+            state, kind = ("applied", "good") if applied else ("not applied", "unknown")
+            rows.append(html.Tr([
+                html.Td(html.Strong(names.get(sensor_id, sensor_id))), html.Td(label),
+                html.Td(names.get(c["reference"], c["reference"])),
+                html.Td(f"{c['offset']:+.2f} {unit}"), html.Td(str(c["pairs"])),
+                html.Td(html.Span(state, className=f"badge {kind}")),
+            ]))
+    for s in fit["skipped"]:
+        label, _ = FIELD_NAMES.get(s["field"], (s["field"], ""))
+        rows.append(html.Tr([
+            html.Td(html.Strong(names.get(s["sensor_id"], s["sensor_id"]))), html.Td(label),
+            html.Td("—"), html.Td("—"), html.Td(f"{s['pairs']} of {MIN_PAIRS}"),
+            html.Td(html.Span("waiting for data", className="badge unknown",
+                              title=s["reason"])),
+        ]))
+    head = html.Tr([html.Th(text) for text in
+                    ("Sensor", "Measure", "Reference", "Correction", "Pairs", "Status")])
+    note = ("Readings on every tab are corrected: value + correction. "
+            if applied else "Raw view: the readings are shown as the sensors sent them. ")
+    return [
+        html.H3("Calibration", className="card-title"),
+        html.Table([html.Thead(head), html.Tbody(rows)], className="sensor-table"),
+        html.P(note + "Each correction is the median difference from the reference sensor "
+               "of the same zone at the same times, in this run.", className="note"),
+    ]
+
+
 def room_banner(long) -> list:
     """Three chips: comfort, air quality and window condensation."""
     t_in = value_of(latest(long, "indoor_sht45", "temperature"))
@@ -330,6 +368,10 @@ def build_layout(stream_options: list[dict]) -> html.Div:
         dcc.RadioItems(id="stream-source", options=stream_options, inline=True,
                        value=stream_options[0]["value"] if stream_options else None,
                        className="pill-toggle"),
+        dcc.RadioItems(id="calibration", value="calibrated", inline=True,
+                       className="pill-toggle",
+                       options=[{"label": "Calibrated", "value": "calibrated"},
+                                {"label": "Raw", "value": "raw"}]),
         dcc.Dropdown(id="window", value="6", clearable=False, searchable=False,
                      className="compact-dropdown",
                      options=[{"label": "Last 1 h", "value": "1"},
@@ -382,6 +424,7 @@ def build_layout(stream_options: list[dict]) -> html.Div:
         tab("Sensors", "sensors", [
             html.Div([html.Div(id="sensor-table", className="card table-card"),
                       html.Div(id="quality-tile")], className="sensor-row"),
+            html.Div(id="calibration-table", className="card table-card calibration-card"),
         ]),
         tab("Trends", "trends", [
             html.Div([
