@@ -36,6 +36,8 @@ TRUTH = {
     ("outdoor", "pressure_hpa"): "pressure_hpa",
 }
 UNITS = {"temperature_c": "°C", "humidity_rh": "%", "co2_ppm": "ppm", "pressure_hpa": "hPa"}
+NAMES = {"temperature_c": "temperature", "humidity_rh": "humidity", "co2_ppm": "CO₂",
+         "pressure_hpa": "pressure"}
 
 
 class RecordingPhysics:
@@ -137,18 +139,25 @@ def build_report(hours: float, fits: dict, results: dict, references: list[str])
 
 def build_figure(results: list[dict]):
     """Grouped bars: RMSE against the truth, raw and calibrated, per calibrated series."""
-    import plotly.graph_objects as go
+    from plotly.subplots import make_subplots
 
-    labels = [f"{r['sensor_id']}<br>{r['field']} ({UNITS[r['field']]})" for r in results]
-    figure = go.Figure()
-    for key, name, colour in (("raw", "Raw", "#9aa3ad"), ("calibrated", "Calibrated", "#f47230")):
-        values = [r[key]["rmse"] for r in results]
-        figure.add_bar(x=labels, y=values, name=name, marker_color=colour,
-                       text=[f"{v:.3f}" for v in values], textposition="outside",
-                       hovertemplate="%{x}<br>" + name + " RMSE %{y:.3f}<extra></extra>")
+    titles = [f"{r['sensor_id'].split('_')[-1].upper()}<br>{NAMES[r['field']]}"
+              for r in results]
+    figure = make_subplots(rows=1, cols=len(results), subplot_titles=titles,
+                           horizontal_spacing=0.1)
+    for column, row in enumerate(results, start=1):
+        unit = UNITS[row["field"]]
+        values = [row["raw"]["rmse"], row["calibrated"]["rmse"]]
+        figure.add_bar(x=["Raw", "Calibrated"], y=values, marker_color=["#9aa3ad", "#f47230"],
+                       text=[f"{v:.3f} {unit}" for v in values], textposition="outside",
+                       cliponaxis=False, showlegend=False,
+                       hovertemplate="%{x} RMSE %{y:.3f} " + unit + "<extra></extra>",
+                       row=1, col=column)
+        figure.update_yaxes(title_text=f"RMSE ({unit})", rangemode="tozero",
+                            range=[0, max(values) * 1.25], row=1, col=column)
     figure.update_layout(title="Error against the true value (RMSE, lower is better)",
-                         barmode="group", template="plotly_white", height=420,
-                         yaxis_title="RMSE (unit of each series)", bargap=0.3)
+                         template="plotly_white", height=420, bargap=0.35,
+                         margin={"t": 130})
     return figure
 
 
@@ -173,7 +182,7 @@ def main(argv: list[str] | None = None) -> None:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     (OUTPUT_DIR / "calibration_report.txt").write_text(report + "\n", encoding="utf-8")
     build_figure(results["offset"]).write_html(OUTPUT_DIR / "calibration_rmse.html",
-                                             include_plotlyjs="cdn")
+                                             include_plotlyjs=True)
     print(report)
     print(f"Saved to {OUTPUT_DIR}")
 
