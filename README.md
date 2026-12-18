@@ -27,13 +27,13 @@ Code: `visualization/data.py` (read and prepare), `figures.py` (Plotly), `layout
 Checks: `python -m unittest discover -s checks -p "test_dash_dashboard.py" -v`
 
 ### Calibration of the virtual sensors
-The Dash dashboard calibrates the live readings as it reads them (switch
-**Calibrated / Raw** at the top). Sensors in the same zone are compared at the same
+The Dash dashboard always shows calibrated readings: it calibrates the live stream as
+it reads it. Sensors in the same zone are compared at the same
 timestamps of the current run: the SCD41 against the SHT45 indoors and the BME280
 against the DS18B20 outdoors. Readings that disagree far more than usual are dropped,
 and the correction is the median difference (`reference = sensor + offset`); it removes
-the BME280's +0.25 °C bias. The **Sensors** tab lists each correction; a sensor waits
-until it has 10 matching readings. The stream file itself is never changed, and the
+the BME280's +0.25 °C bias. The **Sensors** tab lists each correction with the latest
+raw and calibrated value; a sensor waits until it has 10 matching readings. The stream file itself is never changed, and the
 correction uses the team's `calibration.calibrate_value`.
 
 ```bash
