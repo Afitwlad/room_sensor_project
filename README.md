@@ -27,8 +27,8 @@ Code: `visualization/data.py` (read and prepare), `figures.py` (Plotly), `layout
 Checks: `python -m unittest discover -s checks -p "test_dash_dashboard.py" -v`
 
 ### Calibration of the virtual sensors
-The Dash dashboard always shows calibrated readings: it calibrates the live stream as
-it reads it. Sensors in the same zone are compared at the same
+The Dash dashboard always shows calibrated **Live** readings: it calibrates the live
+stream as it reads it. The **Demo** recording is shown as it was recorded. Sensors in the same zone are compared at the same
 timestamps of the current run: the SCD41 against the SHT45 indoors and the BME280
 against the DS18B20 outdoors. Readings that disagree far more than usual are dropped,
 and the correction is the median difference (`reference = sensor + offset`); it removes
