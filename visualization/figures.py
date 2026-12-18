@@ -29,6 +29,20 @@ AXIS = "#b5c6cb"
 FONT = "Bahnschrift, 'DIN Alternate', 'Segoe UI', system-ui, sans-serif"
 
 
+TIME_AXIS_MARGIN = 56
+TITLED_AXIS_MARGIN = 72
+
+
+def x_title(figure: go.Figure, text: str) -> None:
+    """An x-axis title in a fixed bottom margin.
+
+    With automatic margins Plotly can leave the title where it was before a
+    redraw moved the axis, so the margin is set here instead.
+    """
+    figure.update_layout(margin={"b": TITLED_AXIS_MARGIN})
+    figure.update_xaxes(title={"text": text, "standoff": 8})
+
+
 def base_figure(title: str, y_title: str, key: str, height: int = 320) -> go.Figure:
     """Shared layout. `uirevision` keeps zoom and legend clicks across refreshes."""
     figure = go.Figure()
@@ -38,11 +52,11 @@ def base_figure(title: str, y_title: str, key: str, height: int = 320) -> go.Fig
         template="plotly_white", height=height, uirevision=key, showlegend=False,
         font={"family": FONT, "color": MUTED, "size": 13},
         hovermode="x unified", hoverlabel={"font": {"family": FONT}},
-        margin={"l": 60, "r": 24, "t": 64, "b": 40},
+        margin={"l": 60, "r": 24, "t": 64, "b": TIME_AXIS_MARGIN},
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#ffffff",
     )
     figure.update_xaxes(showgrid=False, linecolor=AXIS, ticks="outside",
-                        tickcolor=AXIS, title=None)
+                        tickcolor=AXIS, title=None, automargin=False)
     figure.update_yaxes(title=y_title, gridcolor=GRID, zeroline=False, linecolor=AXIS)
     return figure
 
@@ -209,7 +223,8 @@ def co2_histogram_figure(long: pd.DataFrame, width: float = 100.0) -> go.Figure:
     """
     figure = base_figure("How often · CO₂ levels in this window", "readings", "co2-hist",
                          height=340)
-    figure.update_layout(hovermode="closest", bargap=0.08, margin={"b": 60})
+    figure.update_layout(hovermode="closest", bargap=0.08)
+    x_title(figure, "CO₂ (ppm)")
     values = series(long, "indoor_scd41", "co2")["value"].dropna()
     if values.empty:
         return empty_message(figure)
@@ -236,7 +251,7 @@ def co2_histogram_figure(long: pd.DataFrame, width: float = 100.0) -> go.Figure:
             figure.add_annotation(text=text, x=(low + high) / 2, yref="paper", y=1.0,
                                   yanchor="bottom", showarrow=False,
                                   font={"size": 12, "color": INK})
-    figure.update_xaxes(title="ppm", range=[left, right])
+    figure.update_xaxes(range=[left, right])
     return figure
 
 
@@ -253,7 +268,7 @@ def inside_outside_figure(long: pd.DataFrame) -> go.Figure:
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="#ffffff")
     figure.update_annotations(font={"size": 13, "color": MUTED})
     figure.update_yaxes(gridcolor=GRID, zeroline=True, zerolinecolor=AXIS)
-    figure.update_xaxes(linecolor=AXIS, tickfont={"color": INK})
+    figure.update_xaxes(linecolor=AXIS, tickfont={"color": INK}, automargin=False)
     panels = [(1, "temperature", "°C", 1, COMFORT_TEMPERATURE),
               (2, "humidity", "%", 0, COMFORT_HUMIDITY)]
     shown = False
@@ -287,6 +302,7 @@ def comfort_figure(long: pd.DataFrame) -> go.Figure:
     """Indoor temperature against humidity: is the room inside the green box?"""
     figure = base_figure("Comfort map", "Humidity (%)", "comfort", height=360)
     figure.update_layout(hovermode="closest")
+    x_title(figure, "Temperature (°C)")
     table = sensor_table(long, "indoor_sht45")
     if not {"temperature", "humidity"} <= set(table.columns):
         return empty_message(figure)
@@ -309,7 +325,7 @@ def comfort_figure(long: pd.DataFrame) -> go.Figure:
         textposition="top left", cliponaxis=False, textfont={"color": INK, "size": 13},
         marker={"size": 14, "color": INK, "line": {"color": "#ffffff", "width": 3}},
         hovertemplate=f"Now · {stamps[-1]}<br>%{{x:.1f}} °C · %{{y:.0f}} %<extra></extra>"))
-    figure.update_xaxes(title="Temperature (°C)", showgrid=True, gridcolor=GRID,
+    figure.update_xaxes(showgrid=True, gridcolor=GRID,
                         range=[min(t_low - 1, pairs["temperature"].min() - 0.5),
                                max(t_high + 1, pairs["temperature"].max() + 0.5)])
     figure.update_yaxes(range=[min(h_low - 5, pairs["humidity"].min() - 2),
