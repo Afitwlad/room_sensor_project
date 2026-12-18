@@ -25,3 +25,21 @@ Without a running stream, choose **Demo** (`data/virtual_demo.jsonl`, 8 h
 recorded once from `sensors/virtual_nodes.py`). With Docker, open http://localhost/dash/.
 Code: `visualization/data.py` (read and prepare), `figures.py` (Plotly), `layout.py` (Dash).
 Checks: `python -m unittest discover -s checks -p "test_dash_dashboard.py" -v`
+
+### Calibration of the virtual sensors
+Sensors in the same zone are compared at the same timestamps: the SCD41 against the
+SHT45 indoors and the BME280 against the DS18B20 outdoors. Readings that disagree far
+more than usual are dropped and the coefficients of `reference = scale * sensor + offset`
+are fitted. The default method keeps `scale = 1` and takes the median difference, which
+removes the BME280's +0.25 °C bias; `--method line` also fits the slope, but needs many
+hours of data. The coefficients are applied with the team's `calibration.calibrate_value`.
+
+```bash
+python sensor_calibration.py        # fit on data/virtual_demo.jsonl -> data/calibration_virtual.json
+python calibration_report.py        # check against the simulated truth -> output/calibration/
+```
+
+`calibration_report.py` simulates 48 h, fits on the first 24 h and measures on the last
+24 h how far each sensor is from the true value: the BME280's error (RMSE) drops by
+about 40 %; the SCD41 already agreed with the SHT45, so it barely changes.
+Checks: `python -m unittest discover -s checks -p "test_sensor_calibration.py" -v`
