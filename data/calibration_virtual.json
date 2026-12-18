@@ -1,0 +1,32 @@
+{
+  "source": "data/virtual_demo.jsonl",
+  "method": "offset",
+  "coefficients": {
+    "indoor_scd41": {
+      "temperature_c": {
+        "scale": 1.0,
+        "offset": 0.0,
+        "pairs": 480,
+        "dropped": 0,
+        "reference": "indoor_sht45"
+      },
+      "humidity_rh": {
+        "scale": 1.0,
+        "offset": 0.03,
+        "pairs": 480,
+        "dropped": 0,
+        "reference": "indoor_sht45"
+      }
+    },
+    "outdoor_bme280": {
+      "temperature_c": {
+        "scale": 1.0,
+        "offset": -0.25875,
+        "pairs": 94,
+        "dropped": 0,
+        "reference": "outdoor_ds18b20"
+      }
+    }
+  },
+  "skipped": []
+}
