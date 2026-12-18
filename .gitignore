@@ -8,6 +8,7 @@ output/sessions/*
 output/*.log
 output/*.latest.json
 output/virtual/
+output/calibration/
 !output/sessions/.gitkeep
 
 .vscode/
