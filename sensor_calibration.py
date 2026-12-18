@@ -211,6 +211,8 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--method", choices=METHODS, default="offset")
     args = parser.parse_args(argv)
 
+    if not args.file.is_file():
+        raise SystemExit(f"Data file not found: {args.file}")
     packets = load_packets(args.file)
     if not packets:
         raise SystemExit(f"No sensor packets in {args.file}")
