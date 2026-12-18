@@ -27,15 +27,17 @@ Code: `visualization/data.py` (read and prepare), `figures.py` (Plotly), `layout
 Checks: `python -m unittest discover -s checks -p "test_dash_dashboard.py" -v`
 
 ### Calibration of the virtual sensors
-Sensors in the same zone are compared at the same timestamps: the SCD41 against the
-SHT45 indoors and the BME280 against the DS18B20 outdoors. Readings that disagree far
-more than usual are dropped and the coefficients of `reference = scale * sensor + offset`
-are fitted. The default method keeps `scale = 1` and takes the median difference, which
-removes the BME280's +0.25 °C bias; `--method line` also fits the slope, but needs many
-hours of data. The coefficients are applied with the team's `calibration.calibrate_value`.
+The Dash dashboard calibrates the live readings as it reads them (switch
+**Calibrated / Raw** at the top). Sensors in the same zone are compared at the same
+timestamps of the current run: the SCD41 against the SHT45 indoors and the BME280
+against the DS18B20 outdoors. Readings that disagree far more than usual are dropped,
+and the correction is the median difference (`reference = sensor + offset`); it removes
+the BME280's +0.25 °C bias. The **Sensors** tab lists each correction; a sensor waits
+until it has 10 matching readings. The stream file itself is never changed, and the
+correction uses the team's `calibration.calibrate_value`.
 
 ```bash
-python sensor_calibration.py        # fit on data/virtual_demo.jsonl -> data/calibration_virtual.json
+python sensor_calibration.py        # fit once on data/live_stream.jsonl -> output/calibration/
 python calibration_report.py        # check against the simulated truth -> output/calibration/
 ```
 
