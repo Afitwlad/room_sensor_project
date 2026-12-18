@@ -124,6 +124,23 @@ class StreamChecks(unittest.TestCase):
         self.assertEqual([p["time"] for p in keep_latest_run(packets)],
                          [T0, T0 + timedelta(minutes=1)])
 
+    def test_restart_after_the_old_run_ended_is_found_by_the_gap(self):
+        packets = [parse_packet(packet(m)) for m in (0, 1, 2, 30, 31)]
+        self.assertEqual([p["time"] for p in keep_latest_run(packets)],
+                         [T0 + timedelta(minutes=30), T0 + timedelta(minutes=31)])
+
+    def test_lost_readings_and_slow_sensors_do_not_split_a_run(self):
+        probe = {0: packet(0, "outdoor_ds18b20", temperature_c=7.5),
+                 5: packet(5, "outdoor_ds18b20", temperature_c=None, status="DROPOUT"),
+                 10: packet(10, "outdoor_ds18b20", temperature_c=7.6)}
+        raw = []
+        for minute in range(11):
+            raw.append(packet(minute))
+            if minute in probe:
+                raw.append(probe[minute])
+        packets = [parse_packet(p) for p in raw]
+        self.assertEqual(keep_latest_run(packets), packets)
+
 
 class TableChecks(unittest.TestCase):
     def test_one_row_per_series_and_contract_units(self):

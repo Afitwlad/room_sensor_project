@@ -2,6 +2,8 @@
 
 Run: python -m unittest discover -s checks -p "test_sensor_calibration.py" -v
 """
+import contextlib
+import io
 import json
 from math import nan
 from pathlib import Path
@@ -133,6 +135,28 @@ class FileChecks(unittest.TestCase):
             loaded = cal.load_coefficients(path)
             self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["source"], "test")
         self.assertEqual(loaded, result["coefficients"])
+
+    def test_only_the_latest_run_is_used(self):
+        older = [{**p, "temperature_c": p["temperature_c"] + (5.0 if "bme" in p["sensor_id"]
+                                                              else 0.0)}
+                 for p in outdoor_pair(count=30)]
+        newer = outdoor_pair(count=12)
+        packets = cal.latest_run(older + newer)
+        self.assertEqual(len(packets), 24)
+        offset = cal.fit_calibration(packets)["coefficients"]["outdoor_bme280"]
+        self.assertAlmostEqual(offset["temperature_c"]["offset"], -0.25, places=6)
+
+    def test_the_command_line_uses_the_latest_run(self):
+        older = outdoor_pair(bias=3.0, count=30)
+        newer = outdoor_pair(bias=0.25, count=12)
+        with tempfile.TemporaryDirectory() as folder:
+            data, out = Path(folder) / "stream.jsonl", Path(folder) / "fit.json"
+            data.write_text("\n".join(json.dumps(p) for p in older + newer) + "\n",
+                            encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                cal.main(["--file", str(data), "--out", str(out)])
+            fitted = cal.load_coefficients(out)["outdoor_bme280"]["temperature_c"]
+        self.assertAlmostEqual(fitted["offset"], -0.25, places=6)
 
     def test_broken_coefficients_are_rejected(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -131,14 +131,23 @@ def read_stream_tail(path: Path, max_bytes: int = MAX_TAIL_BYTES) -> list[dict]:
 def keep_latest_run(packets: list[dict]) -> list[dict]:
     """Keep the packets of the last generator run.
 
-    Within one run the merged stream never goes back in time. When the
-    generator is restarted it appends a new run whose clock starts again, so
-    a step backwards marks the start of a newer run.
+    A restarted generator appends a new run whose clock starts again from the
+    current time. Usually that is a step back in time, because the simulated
+    clock runs ahead of the real one. When the previous run ended before the
+    restart there is no step back, but there is a gap: within one run every
+    sensor reports at every interval, lost readings included, so a sensor that
+    was silent for more than twice its interval also marks a newer run.
     """
-    start = 0
-    for index in range(1, len(packets)):
-        if packets[index]["time"] < packets[index - 1]["time"]:
-            start = index
+    start, last_seen = 0, {}
+    for index, packet in enumerate(packets):
+        time, sensor = packet["time"], packet["sensor_id"]
+        previous = last_seen.get(sensor)
+        stepped_back = index > 0 and time < packets[index - 1]["time"]
+        silent = (previous is not None and
+                  (time - previous).total_seconds() > 2 * INTERVALS.get(sensor, 60))
+        if stepped_back or silent:
+            start, last_seen = index, {}
+        last_seen[sensor] = time
     return packets[start:]
 
 
