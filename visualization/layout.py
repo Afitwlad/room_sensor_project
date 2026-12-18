@@ -249,8 +249,17 @@ def newest_value(packets: list[dict], sensor_id: str, field: str) -> float | Non
     return None
 
 
-def calibration_table(fit: dict, raw: list[dict], calibrated: list[dict]) -> list:
-    """Each sensor's correction against the reference of its zone, and its effect now."""
+def calibration_table(fit: dict | None, raw: list[dict], calibrated: list[dict]) -> list:
+    """Each sensor's correction against the reference of its zone, and its effect now.
+
+    fit is None for the Demo recording, which is shown as it was recorded.
+    """
+    if fit is None:
+        return [
+            html.H3("Calibration", className="card-title"),
+            html.P("Calibration applies to Live data only. The Demo recording is shown "
+                   "exactly as it was recorded.", className="note"),
+        ]
     names = {sensor_id: name for sensor_id, name, _, _ in SENSORS}
     rows = []
     for sensor_id, fields in fit["coefficients"].items():
@@ -281,7 +290,7 @@ def calibration_table(fit: dict, raw: list[dict], calibrated: list[dict]) -> lis
     return [
         html.H3("Calibration", className="card-title"),
         html.Table([html.Thead(head), html.Tbody(rows)], className="sensor-table"),
-        html.P("Every tab shows calibrated readings: value + correction. Each correction is "
+        html.P("Every tab shows calibrated Live readings: value + correction. Each correction is "
                "the median difference from the reference sensor of the same zone at the same "
                "times, in this run. The stream file itself is not changed.", className="note"),
     ]

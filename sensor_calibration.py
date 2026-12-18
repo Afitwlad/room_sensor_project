@@ -8,7 +8,7 @@ drops the pairs that disagree far more than usual, and fits
 
 The default method, "offset", keeps scale = 1 and takes the median difference. A full
 line ("line") needs readings over a wide range: with a few hours of data the noise of
-the sensor flattens the fitted slope (8 h of demo data give 0.92 for the BME280).
+the sensor flattens the fitted slope (8 h of data gave 0.92 for the BME280).
 
 The coefficients are applied with the team's ``calibration.calibrate_value``, so
 the formula is the one ``run.py`` already uses; only the numbers are now measured
@@ -16,8 +16,7 @@ instead of written by hand. Nothing from Rayhan's ``sensors`` package is importe
 
 The Dash dashboard fits and applies the coefficients on the live stream as it reads it.
 This script does the same once and saves the coefficients, from the project folder:
-    python sensor_calibration.py                                   # data/live_stream.jsonl
-    python sensor_calibration.py --file data/virtual_demo.jsonl    # the recorded demo
+    python sensor_calibration.py        # data/live_stream.jsonl
 """
 import argparse
 from dataclasses import dataclass

@@ -5,8 +5,9 @@ Data: python -m sensors.virtual_nodes   (writes data/live_stream.jsonl)
 
 This page never imports a generator or starts acquisition. Each refresh re-reads
 the bounded end of the stream file; a failed read keeps the last good view.
-The readings are calibrated as they are read (sensor_calibration.py): each sensor is
+Live readings are calibrated as they are read (sensor_calibration.py): each sensor is
 compared with the reference of its zone in the same run, and nothing is written back.
+The Demo recording is shown as it was recorded.
 Settings (environment): DASH_STREAM_PATH, DASH_HOST, DASH_PORT, DASH_URL_BASE.
 """
 from datetime import datetime, timezone
@@ -111,10 +112,10 @@ def update_room(_tick, source, window, active, trend_series="indoor_scd41|co2",
                 warning("No sensor stream found. Start: python -m sensors.virtual_nodes"),
                 *layout.data_clock([]), *unchanged)
     path = Path(source)
+    demo = path.resolve() == DEMO_STREAM.resolve()
     try:
         packets = keep_latest_run(read_stream_tail(path))
-        level, text = stream_freshness(path, datetime.now(timezone.utc),
-                                       demo=path.resolve() == DEMO_STREAM.resolve())
+        level, text = stream_freshness(path, datetime.now(timezone.utc), demo=demo)
     except (OSError, ValueError) as error:
         return (status_pill("warning", "Read failed"),
                 warning(f"Stream unavailable, keeping the last good view. {error}"),
@@ -122,8 +123,10 @@ def update_room(_tick, source, window, active, trend_series="indoor_scd41|co2",
     clock = layout.data_clock(packets)
     if active not in TAB_CONTENT:
         return status_pill(level, text), None, *clock, *unchanged
-    fit = fit_calibration(packets)
-    raw, packets = packets, calibrate_packets(packets, fit["coefficients"])
+    fit = None if demo else fit_calibration(packets)
+    raw = packets
+    if fit is not None:
+        packets = calibrate_packets(packets, fit["coefficients"])
     view = last_hours(to_long(packets), WINDOWS[window])
     if active == "trends":
         view = trend(view, trend_series, int(trend_samples))
