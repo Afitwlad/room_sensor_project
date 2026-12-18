@@ -27,6 +27,7 @@ from statistics import StatisticsError, linear_regression, median
 import sys
 
 from calibration import calibrate_value
+from visualization.data import keep_latest_run, parse_packet
 
 
 ROOT = Path(__file__).resolve().parent
@@ -183,6 +184,22 @@ def load_packets(path: Path) -> list[dict]:
     return packets
 
 
+def latest_run(packets: list[dict]) -> list[dict]:
+    """The packets of the newest sensor run, read the same way as the dashboard.
+
+    The stream file keeps every run, and a restarted generator starts its clock
+    again, so two runs can share timestamps; pairing across them would compare
+    two different simulated rooms. Packets the dashboard rejects are left out.
+    """
+    parsed = []
+    for packet in packets:
+        try:
+            parsed.append(parse_packet(packet))
+        except ValueError:
+            continue
+    return keep_latest_run(parsed)
+
+
 def save_calibration(result: dict, path: Path, source: str) -> None:
     document = {"source": source, **result}
     path = Path(path)
@@ -228,9 +245,11 @@ def main(argv: list[str] | None = None) -> None:
     if not args.file.is_file():
         raise SystemExit(f"Data file not found: {args.file}\n"
                          "Start the sensors first: python -m sensors.virtual_nodes")
-    packets = load_packets(args.file)
+    packets = latest_run(load_packets(args.file))
     if not packets:
         raise SystemExit(f"No sensor packets in {args.file}")
+    print(f"Latest sensor run: {packets[0]['time']:%Y-%m-%d %H:%M} to "
+          f"{packets[-1]['time']:%Y-%m-%d %H:%M} UTC, {len(packets)} packets")
     result = fit_calibration(packets, args.method)
     try:
         source = args.file.resolve().relative_to(ROOT).as_posix()
