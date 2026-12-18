@@ -142,11 +142,6 @@ class FileChecks(unittest.TestCase):
             with self.assertRaises(ValueError):
                 cal.load_coefficients(path)
 
-    def test_the_demo_recording_gives_the_bme280_bias(self):
-        packets = cal.load_packets(ROOT / "data" / "virtual_demo.jsonl")
-        offset = cal.fit_calibration(packets)["coefficients"]["outdoor_bme280"]["temperature_c"]
-        self.assertAlmostEqual(offset["offset"], -0.25, delta=0.05)
-
     def test_dew_point_matches_the_simulation(self):
         for t, rh in ((20.5, 60.0), (-3.0, 85.0), (30.0, 0.5), (8.0, 100.0)):
             self.assertAlmostEqual(cal.dew_point(t, rh), calculate_dew_point(t, rh), places=9)
@@ -185,19 +180,29 @@ class TruthChecks(unittest.TestCase):
 
 
 class DashboardChecks(unittest.TestCase):
+    """A copy of the demo recording under another name stands in for a live stream."""
+
     @classmethod
     def setUpClass(cls):
         import dash_app
         cls.app = dash_app
         cls.demo = str(ROOT / "data" / "virtual_demo.jsonl")
+        cls.folder = tempfile.TemporaryDirectory()
+        cls.live = str(Path(cls.folder.name) / "live_stream.jsonl")
+        Path(cls.live).write_bytes(Path(cls.demo).read_bytes())
 
-    def output(self, tab, component):
-        outputs = self.app.update_room(0, self.demo, "6", tab, "indoor_scd41|co2", 15)
+    @classmethod
+    def tearDownClass(cls):
+        cls.folder.cleanup()
+
+    def output(self, tab, component, source=None):
+        outputs = self.app.update_room(0, source or self.live, "6", tab,
+                                       "indoor_scd41|co2", 15)
         index = [cid for _, cid, _ in self.app.TARGETS].index(component)
         return str(outputs[4 + index])
 
     def test_the_outdoor_tile_shows_the_calibrated_reading(self):
-        raw = cal.load_packets(ROOT / "data" / "virtual_demo.jsonl")
+        raw = cal.load_packets(Path(self.live))
         newest = [p for p in raw if p["sensor_id"] == "outdoor_bme280"][-1]["temperature_c"]
         corrected = cal.calibrate_packet(
             {"sensor_id": "outdoor_bme280", "temperature_c": newest, "status": "OK"},
@@ -211,6 +216,14 @@ class DashboardChecks(unittest.TestCase):
         for text in ("BME280", "DS18B20", "-0.26 °C", "applied", "Latest raw",
                      "Latest calibrated"):
             self.assertIn(text, table)
+
+    def test_the_demo_is_shown_as_recorded(self):
+        raw = cal.load_packets(Path(self.demo))
+        newest = [p for p in raw if p["sensor_id"] == "outdoor_bme280"][-1]["temperature_c"]
+        self.assertIn(f"{newest:.1f} °C", self.output("outdoor", "out-tiles", self.demo))
+        table = self.output("sensors", "calibration-table", self.demo)
+        self.assertIn("Live data only", table)
+        self.assertNotIn("applied", table)
 
     def test_there_is_no_raw_switch(self):
         layout = str(self.app.app.layout())
