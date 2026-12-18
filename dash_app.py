@@ -101,10 +101,9 @@ TARGETS = [(tab, cid, prop) for tab, items in TAB_CONTENT.items()
     *[Output(cid, prop) for _, cid, prop in TARGETS],
     Input("tick", "n_intervals"), Input("stream-source", "value"), Input("window", "value"),
     Input("tabs", "value"), Input("trend-series", "value"), Input("trend-samples", "value"),
-    Input("calibration", "value"),
 )
 def update_room(_tick, source, window, active, trend_series="indoor_scd41|co2",
-                trend_samples=15, calibration="calibrated"):
+                trend_samples=15):
     """Read once, then draw only the open tab; the others keep their last view."""
     unchanged = [no_update] * len(TARGETS)
     if not source:
@@ -124,13 +123,11 @@ def update_room(_tick, source, window, active, trend_series="indoor_scd41|co2",
     if active not in TAB_CONTENT:
         return status_pill(level, text), None, *clock, *unchanged
     fit = fit_calibration(packets)
-    applied = calibration == "calibrated"
-    if applied:
-        packets = calibrate_packets(packets, fit["coefficients"])
+    raw, packets = packets, calibrate_packets(packets, fit["coefficients"])
     view = last_hours(to_long(packets), WINDOWS[window])
     if active == "trends":
         view = trend(view, trend_series, int(trend_samples))
-    inputs = {"calibration-table": (fit, applied)}
+    inputs = {"calibration-table": (fit, raw, packets)}
     content = TAB_CONTENT[active]
     values = [content[cid][1](*inputs.get(cid, (view,))) if tab == active else no_update
               for tab, cid, _ in TARGETS]

@@ -242,37 +242,48 @@ def sensor_table(long) -> html.Table:
 FIELD_NAMES = {"temperature_c": ("Temperature", "°C"), "humidity_rh": ("Humidity", "%")}
 
 
-def calibration_table(fit: dict, applied: bool) -> list:
-    """The correction of each sensor, measured against the reference of its zone."""
+def newest_value(packets: list[dict], sensor_id: str, field: str) -> float | None:
+    for packet in reversed(packets):
+        if packet["sensor_id"] == sensor_id and packet.get(field) is not None:
+            return packet[field]
+    return None
+
+
+def calibration_table(fit: dict, raw: list[dict], calibrated: list[dict]) -> list:
+    """Each sensor's correction against the reference of its zone, and its effect now."""
     names = {sensor_id: name for sensor_id, name, _, _ in SENSORS}
     rows = []
     for sensor_id, fields in fit["coefficients"].items():
         for field, c in fields.items():
             label, unit = FIELD_NAMES.get(field, (field, ""))
-            state, kind = ("applied", "good") if applied else ("not applied", "unknown")
+            before = newest_value(raw, sensor_id, field)
+            after = newest_value(calibrated, sensor_id, field)
             rows.append(html.Tr([
                 html.Td(html.Strong(names.get(sensor_id, sensor_id))), html.Td(label),
                 html.Td(names.get(c["reference"], c["reference"])),
                 html.Td(f"{c['offset']:+.2f} {unit}"), html.Td(str(c["pairs"])),
-                html.Td(html.Span(state, className=f"badge {kind}")),
+                html.Td(number(before, 2, unit)), html.Td(number(after, 2, unit)),
+                html.Td(html.Span("applied", className="badge good")),
             ]))
     for s in fit["skipped"]:
-        label, _ = FIELD_NAMES.get(s["field"], (s["field"], ""))
+        label, unit = FIELD_NAMES.get(s["field"], (s["field"], ""))
         rows.append(html.Tr([
             html.Td(html.Strong(names.get(s["sensor_id"], s["sensor_id"]))), html.Td(label),
             html.Td("—"), html.Td("—"), html.Td(f"{s['pairs']} of {MIN_PAIRS}"),
+            html.Td(number(newest_value(raw, s["sensor_id"], s["field"]), 2, unit)),
+            html.Td("—"),
             html.Td(html.Span("waiting for data", className="badge unknown",
                               title=s["reason"])),
         ]))
     head = html.Tr([html.Th(text) for text in
-                    ("Sensor", "Measure", "Reference", "Correction", "Pairs", "Status")])
-    note = ("Readings on every tab are corrected: value + correction. "
-            if applied else "Raw view: the readings are shown as the sensors sent them. ")
+                    ("Sensor", "Measure", "Reference", "Correction", "Pairs",
+                     "Latest raw", "Latest calibrated", "Status")])
     return [
         html.H3("Calibration", className="card-title"),
         html.Table([html.Thead(head), html.Tbody(rows)], className="sensor-table"),
-        html.P(note + "Each correction is the median difference from the reference sensor "
-               "of the same zone at the same times, in this run.", className="note"),
+        html.P("Every tab shows calibrated readings: value + correction. Each correction is "
+               "the median difference from the reference sensor of the same zone at the same "
+               "times, in this run. The stream file itself is not changed.", className="note"),
     ]
 
 
@@ -368,10 +379,6 @@ def build_layout(stream_options: list[dict]) -> html.Div:
         dcc.RadioItems(id="stream-source", options=stream_options, inline=True,
                        value=stream_options[0]["value"] if stream_options else None,
                        className="pill-toggle"),
-        dcc.RadioItems(id="calibration", value="calibrated", inline=True,
-                       className="pill-toggle",
-                       options=[{"label": "Calibrated", "value": "calibrated"},
-                                {"label": "Raw", "value": "raw"}]),
         dcc.Dropdown(id="window", value="6", clearable=False, searchable=False,
                      className="compact-dropdown",
                      options=[{"label": "Last 1 h", "value": "1"},
